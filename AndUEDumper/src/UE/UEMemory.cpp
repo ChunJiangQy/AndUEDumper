@@ -1,5 +1,7 @@
 #include "UEMemory.hpp"
 
+#include <cstring>
+
 namespace UEMemory
 {
     KittyMemoryMgr kMgr{};
@@ -7,7 +9,24 @@ namespace UEMemory
 
     bool vm_rpm_ptr(const void *address, void *result, size_t len)
     {
-        return address && kMgr.readMem(uintptr_t(address), result, len) == len;
+        if (!address || !result || !len)
+            return false;
+
+        // When injected, the app's SELinux domain denies /proc/self/mem
+        // (EACCES) and process_vm_readv (EFAULT), so the IO/syscall backends
+        // cannot read the process's own heap. Read directly after checking the
+        // cached maps; the marker/name probes rely on this succeeding.
+        // AArch64 has no write-only page permission, so Linux marks some
+        // engine globals (such as GUObjectArray) "-w-p" in /proc/maps even
+        // though the hardware permits reads; accept writable regions too.
+        if (kMgr.processID() == getpid() &&
+            (kPtrValidator.isPtrReadable(address, len) || kPtrValidator.isPtrWritable(address, len)))
+        {
+            memcpy(result, address, len);
+            return true;
+        }
+
+        return kMgr.readMem(uintptr_t(address), result, len) == len;
     }
 
     bool IsPtrReadable(uintptr_t address)

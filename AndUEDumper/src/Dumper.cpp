@@ -252,16 +252,18 @@ void UEDumper::DumpOffsetsInfo(BufferFmt &logsBufferFmt, BufferFmt &offsetsBuffe
         // reverse search, start with .bss
         for (auto it = ueSegs.begin(); it != ueSegs.end(); ++it)
         {
-            if (!it->is_rw || it->startAddress == baseAddr)
+            if (!it->writeable || it->startAddress == baseAddr)
                 continue;
 
             std::vector<char> buffer(it->length, 0);
             vm_rpm_ptr((void *)it->startAddress, buffer.data(), buffer.size());
 
-            UEnginePtr = FindAlignedPointerRefrence(it->startAddress, buffer, (uintptr_t)UEngineObj);
-            UWorldPtr = FindAlignedPointerRefrence(it->startAddress, buffer, (uintptr_t)UWorldObj);
+            if (!UEnginePtr)
+                UEnginePtr = FindAlignedPointerRefrence(it->startAddress, buffer, (uintptr_t)UEngineObj);
+            if (!UWorldPtr)
+                UWorldPtr = FindAlignedPointerRefrence(it->startAddress, buffer, (uintptr_t)UWorldObj);
 
-            if (UEnginePtr != 0 || UWorldPtr != 0)
+            if (UEnginePtr && UWorldPtr)
                 break;
         }
 
